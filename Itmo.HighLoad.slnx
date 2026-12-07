@@ -42,4 +42,9 @@
         <Project Path="src/writer/Writer.Api/Writer.Api.csproj" />
         <Project Path="src\writer\RateLimiter.Writer.Presentation.Grpc\RateLimiter.Writer.Presentation.Grpc.csproj" />
     </Folder>
+    <Folder Name="/tests/">
+        <File Path="tests\k6-tests.js" />
+        <File Path="tests\k6-rate-limit.js" />
+        <File Path="tests\k6-rate-limit-setup.js" />
+    </Folder>
 </Solution>

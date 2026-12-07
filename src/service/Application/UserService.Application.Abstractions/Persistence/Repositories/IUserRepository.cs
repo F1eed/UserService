@@ -5,19 +5,19 @@ namespace Itmo.HighLoad.Application.Abstractions.Persistence.Repositories;
 
 public interface IUserRepository
 {
-    IAsyncEnumerable<User> AddUsersAsync(
-        IReadOnlyCollection<User> users,
+    Task<IUserData> AddUserAsync(
+        IUser user,
         CancellationToken cancellationToken);
 
-    Task<User?> QueryByIdAsync(
+    Task<IUserData?> QueryByIdAsync(
         long userId,
         CancellationToken cancellationToken);
 
-    IAsyncEnumerable<User> QueryByNameAndSurnameAsync(
+    IAsyncEnumerable<IUserData> QueryByNameAndSurnameAsync(
         UserQueryByNameAndSurname query,
         CancellationToken cancellationToken);
 
-    Task<bool> UpdateUserAsync(
+    Task<IUserData?> UpdateUserAsync(
         UserUpdateQuery query,
         CancellationToken cancellationToken);
 

@@ -1,16 +1,16 @@
-using Itmo.HighLoad.Application.Contracts.Users.Models;
+using Itmo.HighLoad.Application.Model.Users;
 
 namespace UserService.Presentation.Grpc.Mapping;
 
 public static class UserMappingExtensions
 {
-    public static User MapToProto(this UserDto user)
-        => new User
+    public static UserData MapToProto(this IUserData user)
+        => new UserData
         {
-            Id = user.UserId,
-            Login = user.Login,
+            Id = user.UserId.Value,
+            Login = user.Login.Value,
             Name = user.Name,
             Surname = user.Surname,
-            BirthDate = user.DateOfBirth?.MapToProto(),
+            BirthDate = user.DateOfBirth?.Value?.MapToProto(),
         };
 }

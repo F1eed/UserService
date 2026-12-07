@@ -2,84 +2,88 @@
 using Itmo.HighLoad.Application.Abstractions.Persistence.Repositories;
 using Itmo.HighLoad.Application.Contracts.Users;
 using Itmo.HighLoad.Application.Contracts.Users.Operations;
-using Itmo.HighLoad.Application.Mapping;
 using Itmo.HighLoad.Application.Model.Users;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Itmo.HighLoad.Application.Users;
 
-internal class UserService(IUserRepository userRepository) : IUserService
+internal sealed class UserService(IUserRepository userRepository, IMemoryCache memoryCache) : IUserService
 {
-    public async Task<CreateUsers.Result> CreateUsersAsync(
-        CreateUsers.Request createUsersRequest,
+    public async Task<CreateUser.Result> CreateUserAsync(
+        CreateUser.Request createUserRequest,
         CancellationToken cancellationToken)
     {
-        var users = createUsersRequest.Users
-            .Select(x => User.CreateFromService(
-                x.Login,
-                x.Password,
-                x.Name,
-                x.Surname,
-                x.DateOfBirth))
-            .ToList();
+        IUserData user = await userRepository
+            .AddUserAsync(createUserRequest.User, cancellationToken);
 
-        List<User> result = await userRepository
-            .AddUsersAsync(users, cancellationToken)
-            .ToListAsync(cancellationToken: cancellationToken);
-
-        return new CreateUsers.Result.Success([.. result.Select(x => x.MapToDto())]);
+        CacheUser(user);
+        return new CreateUser.Result.Success(user);
     }
 
     public async Task<GetUser.Result> GetUserAsync(
         GetUser.Request getUserRequest,
         CancellationToken cancellationToken)
     {
-        long query = getUserRequest.Id;
-
-        User? user = await userRepository.QueryByIdAsync(query, cancellationToken);
-
-        if (user is null)
-        {
-            return new GetUser.Result.Failure("User not found");
-        }
-
-        return new GetUser.Result.Success(user.MapToDto());
+        IUserData? user = await FindUserByIdAsync(getUserRequest.Target.Id, cancellationToken);
+        return user is null
+            ? new GetUser.Result.Failure("User not found")
+            : new GetUser.Result.Success(user);
     }
 
     public async Task<GetUsers.Result> GetUsersAsync(
         GetUsers.Request getUsersRequest,
         CancellationToken cancellationToken)
     {
-        var query = UserQueryByNameAndSurname.Build(builder => builder.WithName(getUsersRequest.Name)
-            .WithSurname(getUsersRequest.Surname));
+        IGetUsersRequest criteria = getUsersRequest.Criteria;
+        var query = new UserQueryByNameAndSurname(criteria.Name, criteria.Surname);
 
-        List<User> users = await userRepository
-            .QueryByNameAndSurnameAsync(query, cancellationToken)
-            .ToListAsync(cancellationToken: cancellationToken);
-
-        if (users.Count == 0)
+        if (memoryCache.TryGetValue(query, out List<IUserData>? users) is false || users is null)
         {
-            return new GetUsers.Result.Failure("Users not found.");
+            users = await userRepository
+                .QueryByNameAndSurnameAsync(query, cancellationToken)
+                .ToListAsync(cancellationToken);
+            memoryCache.Set(query, users);
         }
 
-        return new GetUsers.Result.Success([.. users.Select(user => user.MapToDto())]);
+        return users.Count == 0
+            ? new GetUsers.Result.Failure("Users not found.")
+            : new GetUsers.Result.Success(users);
     }
 
     public async Task<UpdateUser.Result> UpdateUserAsync(
         UpdateUser.Request updateUserRequest,
         CancellationToken cancellationToken)
     {
+        IUpdateUserRequest changes = updateUserRequest.Changes;
         var query = UserUpdateQuery.Build(builder => builder
-            .WithId(updateUserRequest.Id)
-            .WithPassword(updateUserRequest.Password)
-            .WithName(updateUserRequest.Name)
-            .WithSurname(updateUserRequest.Surname)
-            .WithDateOfBirth(updateUserRequest.DateOfBirth));
+            .WithId(changes.Id)
+            .WithPassword(changes.Password?.Value)
+            .WithName(changes.Name)
+            .WithSurname(changes.Surname)
+            .WithDateOfBirth(changes.DateOfBirth?.Value));
 
-        if (await userRepository.UpdateUserAsync(query, cancellationToken) is false)
+        IUserData? previous = await FindUserByIdAsync(query.Id, cancellationToken);
+        if (previous is null)
         {
             return new UpdateUser.Result.NotFound();
         }
 
+        var previousKey = new UserQueryByNameAndSurname(previous.Name, previous.Surname);
+        IUserData? updated = await userRepository
+            .UpdateUserAsync(query, cancellationToken);
+
+        if (updated is null)
+        {
+            RemoveCachedUser(previous);
+            return new UpdateUser.Result.NotFound();
+        }
+
+        if (previous.Name != updated.Name || previous.Surname != updated.Surname)
+        {
+            UpdateCachedNameGroup(previousKey, query.Id, null);
+        }
+
+        CacheUser(updated);
         return new UpdateUser.Result.Success("User updated successfully");
     }
 
@@ -87,8 +91,70 @@ internal class UserService(IUserRepository userRepository) : IUserService
         DeleteUser.Request deleteUserRequest,
         CancellationToken cancellationToken)
     {
-        long query = deleteUserRequest.Id;
+        long id = deleteUserRequest.Target.Id;
+        IUserData? user = await FindUserByIdAsync(id, cancellationToken);
 
-        await userRepository.DeleteUserAsync(query, cancellationToken);
+        await userRepository.DeleteUserAsync(id, cancellationToken);
+
+        if (user is not null)
+        {
+            memoryCache.Remove(new UserQueryByNameAndSurname(user.Name, user.Surname));
+            RemoveCachedUser(user);
+        }
+    }
+
+    private async Task<IUserData?> FindUserByIdAsync(long id, CancellationToken cancellationToken)
+    {
+        if (memoryCache.TryGetValue(id, out IUserData? cached))
+        {
+            return cached;
+        }
+
+        IUserData? user = await userRepository.QueryByIdAsync(id, cancellationToken);
+        if (user is not null)
+        {
+            memoryCache.Set(id, user);
+        }
+
+        return user;
+    }
+
+    private void CacheUser(IUserData user)
+    {
+        long id = user.UserId.Value;
+        memoryCache.Set(id, user);
+        UpdateCachedNameGroup(new UserQueryByNameAndSurname(user.Name, user.Surname), id, user);
+    }
+
+    private void RemoveCachedUser(IUserData user)
+    {
+        long id = user.UserId.Value;
+        memoryCache.Remove(id);
+        UpdateCachedNameGroup(new UserQueryByNameAndSurname(user.Name, user.Surname), id, null);
+    }
+
+    private void UpdateCachedNameGroup(UserQueryByNameAndSurname key, long id, IUserData? user)
+    {
+        if (memoryCache.TryGetValue(key, out List<IUserData>? users) is false || users is null)
+        {
+            return;
+        }
+
+        int index = users.FindIndex(existing => existing.UserId.Value == id);
+        if (user is null)
+        {
+            if (index >= 0)
+            {
+                users.RemoveAt(index);
+            }
+        }
+        else if (index >= 0)
+        {
+            users[index] = user;
+        }
+        else
+        {
+            users.Add(user);
+        }
     }
 }

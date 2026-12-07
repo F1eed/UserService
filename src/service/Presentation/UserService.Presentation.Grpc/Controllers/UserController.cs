@@ -16,39 +16,19 @@ public class UserController : UserService.UserServiceBase
         _userService = userService;
     }
 
-    public override async Task<CreateUsersResponse> CreateUsersController(
-        CreateUsersRequest request,
+    public override async Task<CreateUserResponse> CreateUsersController(
+        CreateUserRequest request,
         ServerCallContext context)
     {
-        var users = request.Entries.Select(user =>
-            {
-                DateOnly? birthDate = user.BirthDate is null
-                    ? null
-                    : new DateOnly(user.BirthDate.Year, user.BirthDate.Month, user.BirthDate.Day);
-
-                return new CreateUsers.UserEntry(
-                    user.Login,
-                    user.Password,
-                    user.Name,
-                    user.Surname,
-                    birthDate);
-            })
-            .ToList();
-
-        var serviceRequest = new CreateUsers.Request(users);
-
-        CreateUsers.Result response = await _userService.CreateUsersAsync(
-            serviceRequest,
+        CreateUser.Result response = await _userService.CreateUserAsync(
+            new CreateUser.Request(request.Entry),
             context.CancellationToken);
 
-        if (response is CreateUsers.Result.Success success)
+        if (response is CreateUser.Result.Success success)
         {
-            return new CreateUsersResponse
+            return new CreateUserResponse
             {
-                Users =
-                {
-                    success.Users.Select(x => x.MapToProto()),
-                },
+                User = success.User.MapToProto(),
             };
         }
 
@@ -59,11 +39,8 @@ public class UserController : UserService.UserServiceBase
         GetUserRequest request,
         ServerCallContext context)
     {
-        var serviceRequest = new GetUser.Request(
-            request.Id);
-
         GetUser.Result serviceResult = await _userService.GetUserAsync(
-            serviceRequest,
+            new GetUser.Request(request),
             context.CancellationToken);
 
         return serviceResult switch
@@ -83,12 +60,8 @@ public class UserController : UserService.UserServiceBase
         GetUsersRequest request,
         ServerCallContext context)
     {
-        var serviceRequest = new GetUsers.Request(
-            request.Name,
-            request.Surname);
-
         GetUsers.Result serviceResult = await _userService.GetUsersAsync(
-            serviceRequest,
+            new GetUsers.Request(request),
             context.CancellationToken);
 
         return serviceResult switch
@@ -108,22 +81,8 @@ public class UserController : UserService.UserServiceBase
         UpdateUserRequest request,
         ServerCallContext context)
     {
-        DateOnly? birthDate = request.BirthDate is null
-            ? null
-            : new DateOnly(
-                request.BirthDate.Year,
-                request.BirthDate.Month,
-                request.BirthDate.Day);
-
-        var serviceRequest = new UpdateUser.Request(
-            request.Id,
-            request.HasPassword ? request.Password : null,
-            request.HasName ? request.Name : null,
-            request.HasSurname ? request.Surname : null,
-            birthDate);
-
         UpdateUser.Result serviceResult = await _userService.UpdateUserAsync(
-            serviceRequest,
+            new UpdateUser.Request(request),
             context.CancellationToken);
 
         return serviceResult switch
@@ -144,12 +103,10 @@ public class UserController : UserService.UserServiceBase
         DeleteUserRequest request,
         ServerCallContext context)
     {
-        var serviceRequest = new DeleteUser.Request(request.Id);
-
         await _userService.DeleteUserAsync(
-            serviceRequest,
+            new DeleteUser.Request(request),
             context.CancellationToken);
 
-        return await Task.FromResult(new Empty());
+        return new Empty();
     }
 }

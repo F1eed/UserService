@@ -2,11 +2,12 @@ using FluentValidation;
 
 namespace UserService.Presentation.Grpc.Validation;
 
-public class CreateUsersValidator : AbstractValidator<CreateUsersRequest>
+public class CreateUsersValidator : AbstractValidator<CreateUserRequest>
 {
     public CreateUsersValidator()
     {
-        RuleForEach(x => x.Entries)
+        RuleFor(x => x.Entry)
+            .NotNull()
             .SetValidator(new UserValidator());
     }
 }

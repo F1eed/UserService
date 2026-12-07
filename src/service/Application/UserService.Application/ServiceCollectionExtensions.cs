@@ -8,6 +8,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplication(this IServiceCollection collection)
     {
+        collection.AddMemoryCache();
         collection.AddSingleton<IUserService, UserService>();
         collection.AddSingleton<IUserBanService, UserBanService>();
 
