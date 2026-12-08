@@ -21,7 +21,7 @@ public class UserController : UserService.UserServiceBase
         ServerCallContext context)
     {
         CreateUser.Result response = await _userService.CreateUserAsync(
-            new CreateUser.Request(request.Entry),
+            new CreateUser.Request(request),
             context.CancellationToken);
 
         if (response is CreateUser.Result.Success success)

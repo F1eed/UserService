@@ -21,8 +21,8 @@ internal class UserRepository : IUserRepository
         _dataSource = dataSource;
     }
 
-    public async Task<IUserData> AddUserAsync(
-        IUser user,
+    public async Task<IUser> AddUserAsync(
+        ICreateUserRequest user,
         CancellationToken cancellationToken)
     {
         await using NpgsqlConnection connection = await _dataSource
@@ -54,7 +54,7 @@ internal class UserRepository : IUserRepository
         return ReadUserData(reader);
     }
 
-    public async Task<IUserData?> QueryByIdAsync(
+    public async Task<IUser?> QueryByIdAsync(
         long userId,
         CancellationToken cancellationToken)
     {
@@ -83,7 +83,7 @@ internal class UserRepository : IUserRepository
         return ReadUserData(reader);
     }
 
-    public async IAsyncEnumerable<IUserData> QueryByNameAndSurnameAsync(
+    public async IAsyncEnumerable<IUser> QueryByNameAndSurnameAsync(
         UserQueryByNameAndSurname query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -114,7 +114,7 @@ internal class UserRepository : IUserRepository
         }
     }
 
-    public async Task<IUserData?> UpdateUserAsync(
+    public async Task<IUser?> UpdateUserAsync(
         UserUpdateQuery query,
         CancellationToken cancellationToken)
     {

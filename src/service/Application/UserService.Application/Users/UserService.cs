@@ -13,7 +13,7 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         CreateUser.Request createUserRequest,
         CancellationToken cancellationToken)
     {
-        IUserData user = await userRepository
+        IUser user = await userRepository
             .AddUserAsync(createUserRequest.User, cancellationToken);
 
         CacheUser(user);
@@ -24,7 +24,7 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         GetUser.Request getUserRequest,
         CancellationToken cancellationToken)
     {
-        IUserData? user = await FindUserByIdAsync(getUserRequest.Target.Id, cancellationToken);
+        IUser? user = await FindUserByIdAsync(getUserRequest.Target.Id, cancellationToken);
         return user is null
             ? new GetUser.Result.Failure("User not found")
             : new GetUser.Result.Success(user);
@@ -37,7 +37,7 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         IGetUsersRequest criteria = getUsersRequest.Criteria;
         var query = new UserQueryByNameAndSurname(criteria.Name, criteria.Surname);
 
-        if (memoryCache.TryGetValue(query, out List<IUserData>? users) is false || users is null)
+        if (memoryCache.TryGetValue(query, out List<IUser>? users) is false || users is null)
         {
             users = await userRepository
                 .QueryByNameAndSurnameAsync(query, cancellationToken)
@@ -62,14 +62,14 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
             .WithSurname(changes.Surname)
             .WithDateOfBirth(changes.DateOfBirth?.Value));
 
-        IUserData? previous = await FindUserByIdAsync(query.Id, cancellationToken);
+        IUser? previous = await FindUserByIdAsync(query.Id, cancellationToken);
         if (previous is null)
         {
             return new UpdateUser.Result.NotFound();
         }
 
         var previousKey = new UserQueryByNameAndSurname(previous.Name, previous.Surname);
-        IUserData? updated = await userRepository
+        IUser? updated = await userRepository
             .UpdateUserAsync(query, cancellationToken);
 
         if (updated is null)
@@ -92,7 +92,7 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         CancellationToken cancellationToken)
     {
         long id = deleteUserRequest.Target.Id;
-        IUserData? user = await FindUserByIdAsync(id, cancellationToken);
+        IUser? user = await FindUserByIdAsync(id, cancellationToken);
 
         await userRepository.DeleteUserAsync(id, cancellationToken);
 
@@ -103,14 +103,14 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         }
     }
 
-    private async Task<IUserData?> FindUserByIdAsync(long id, CancellationToken cancellationToken)
+    private async Task<IUser?> FindUserByIdAsync(long id, CancellationToken cancellationToken)
     {
-        if (memoryCache.TryGetValue(id, out IUserData? cached))
+        if (memoryCache.TryGetValue(id, out IUser? cached))
         {
             return cached;
         }
 
-        IUserData? user = await userRepository.QueryByIdAsync(id, cancellationToken);
+        IUser? user = await userRepository.QueryByIdAsync(id, cancellationToken);
         if (user is not null)
         {
             memoryCache.Set(id, user);
@@ -119,23 +119,23 @@ internal sealed class UserService(IUserRepository userRepository, IMemoryCache m
         return user;
     }
 
-    private void CacheUser(IUserData user)
+    private void CacheUser(IUser user)
     {
         long id = user.UserId.Value;
         memoryCache.Set(id, user);
         UpdateCachedNameGroup(new UserQueryByNameAndSurname(user.Name, user.Surname), id, user);
     }
 
-    private void RemoveCachedUser(IUserData user)
+    private void RemoveCachedUser(IUser user)
     {
         long id = user.UserId.Value;
         memoryCache.Remove(id);
         UpdateCachedNameGroup(new UserQueryByNameAndSurname(user.Name, user.Surname), id, null);
     }
 
-    private void UpdateCachedNameGroup(UserQueryByNameAndSurname key, long id, IUserData? user)
+    private void UpdateCachedNameGroup(UserQueryByNameAndSurname key, long id, IUser? user)
     {
-        if (memoryCache.TryGetValue(key, out List<IUserData>? users) is false || users is null)
+        if (memoryCache.TryGetValue(key, out List<IUser>? users) is false || users is null)
         {
             return;
         }

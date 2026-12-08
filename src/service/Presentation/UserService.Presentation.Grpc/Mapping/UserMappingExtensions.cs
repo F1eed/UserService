@@ -4,7 +4,7 @@ namespace UserService.Presentation.Grpc.Mapping;
 
 public static class UserMappingExtensions
 {
-    public static UserData MapToProto(this IUserData user)
+    public static UserData MapToProto(this IUser user)
         => new UserData
         {
             Id = user.UserId.Value,

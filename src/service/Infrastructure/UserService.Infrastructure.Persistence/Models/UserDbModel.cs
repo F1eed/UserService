@@ -9,4 +9,4 @@ internal sealed record UserDbModel(
     string Name,
     string Surname,
     BirthDate? DateOfBirth,
-    UserId UserId) : IUserData;
+    UserId UserId) : IUser;

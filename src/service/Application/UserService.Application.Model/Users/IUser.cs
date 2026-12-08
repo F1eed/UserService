@@ -13,4 +13,6 @@ public interface IUser
     string Surname { get; }
 
     BirthDate? DateOfBirth { get; }
+
+    UserId UserId { get; }
 }

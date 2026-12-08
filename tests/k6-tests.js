@@ -40,7 +40,7 @@ export default function () {
     const params = { metadata: { user_id: String(800000 + __VU) } };
 
     const created = client.invoke('users.UserService/CreateUsersController', {
-        Entry: { login, password: 'k6-test-password', name, surname: 'Before' },
+        login, password: 'k6-test-password', name, surname: 'Before'
     }, params);
     if (!check(created, {
         'CreateUser returned an ID': (response) => response?.status === grpc.StatusOK && Boolean(response.message?.user?.id),

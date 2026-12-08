@@ -10,7 +10,7 @@ public static class GetUsers
     {
         private Result() { }
 
-        public sealed record Success(IReadOnlyCollection<IUserData> Users) : Result;
+        public sealed record Success(IReadOnlyCollection<IUser> Users) : Result;
 
         public sealed record Failure(string ErrorMessage) : Result;
     }

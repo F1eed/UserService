@@ -15,19 +15,15 @@ service UserService {
 }
 
 message CreateUserRequest {
-  UserEntry Entry = 1;
-}
-
-message CreateUserResponse {
-  UserData user = 1;
-}
-
-message UserEntry {
   string login = 1;
   string password = 2;
   string name = 3;
   string surname = 4;
   Date birth_date = 5;
+}
+
+message CreateUserResponse {
+  UserData user = 1;
 }
 
 message GetUserRequest {
