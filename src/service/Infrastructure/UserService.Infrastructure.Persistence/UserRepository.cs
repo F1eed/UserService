@@ -1,6 +1,9 @@
 using Itmo.HighLoad.Application.Abstractions.Persistence.Repositories;
 using Itmo.HighLoad.Application.Model.Users;
+using Itmo.HighLoad.Application.Model.Users.ValueObjects;
+using Itmo.HighLoad.Infrastructure.Persistence.Models;
 using Npgsql;
+using NpgsqlTypes;
 using System.Data;
 using System.Data.Common;
 using System.Runtime.CompilerServices;
@@ -18,46 +21,40 @@ internal class UserRepository : IUserRepository
         _dataSource = dataSource;
     }
 
-    public async IAsyncEnumerable<User> AddUsersAsync(
-        IReadOnlyCollection<User> users,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async Task<IUser> AddUserAsync(
+        ICreateUserRequest user,
+        CancellationToken cancellationToken)
     {
-        if (users.Count == 0)
-        {
-            yield break;
-        }
-
         await using NpgsqlConnection connection = await _dataSource
             .OpenConnectionAsync(cancellationToken);
 
         const string sql = """
         INSERT INTO users (user_login, user_password, user_name, user_surname, user_date_of_birth)
-        SELECT * FROM UNNEST(:user_logins, :user_passwords, :user_names, :user_surnames, :users_date_of_birth)
+        VALUES (@user_login, @user_password, @user_name, @user_surname, @user_date_of_birth)
         RETURNING user_id, user_login, user_password, user_name, user_surname, user_date_of_birth
         """;
 
-        string[] logins = [.. users.Select(x => x.Login.Value)];
-        string[] passwords = [.. users.Select(x => x.Password.Value)];
-        string[] names = [.. users.Select(x => x.Name)];
-        string[] surnames = [.. users.Select(x => x.Surname)];
-        DateOnly?[] dates = [.. users.Select(x => x.DateOfBirth?.Value)];
-
         await using var command = new NpgsqlCommand(sql, connection);
-        command.Parameters.Add(new NpgsqlParameter("user_logins", logins));
-        command.Parameters.Add(new NpgsqlParameter("user_passwords", passwords));
-        command.Parameters.Add(new NpgsqlParameter("user_names", names));
-        command.Parameters.Add(new NpgsqlParameter("user_surnames", surnames));
-        command.Parameters.Add(new NpgsqlParameter("users_date_of_birth", dates));
+        command.Parameters.Add(new NpgsqlParameter("user_login", user.Login.Value));
+        command.Parameters.Add(new NpgsqlParameter("user_password", user.Password.Value));
+        command.Parameters.Add(new NpgsqlParameter("user_name", user.Name));
+        command.Parameters.Add(new NpgsqlParameter("user_surname", user.Surname));
+        command.Parameters.Add(new NpgsqlParameter<DateOnly?>("user_date_of_birth", NpgsqlDbType.Date)
+        {
+            TypedValue = user.DateOfBirth?.Value,
+        });
 
         await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
 
-        while (await reader.ReadAsync(cancellationToken))
+        if (await reader.ReadAsync(cancellationToken) is false)
         {
-            yield return MapReaderToUser(reader);
+            throw new InvalidOperationException("INSERT did not return the created user.");
         }
+
+        return ReadUserData(reader);
     }
 
-    public async Task<User?> QueryByIdAsync(
+    public async Task<IUser?> QueryByIdAsync(
         long userId,
         CancellationToken cancellationToken)
     {
@@ -83,10 +80,10 @@ internal class UserRepository : IUserRepository
             return null;
         }
 
-        return MapReaderToUser(reader);
+        return ReadUserData(reader);
     }
 
-    public async IAsyncEnumerable<User> QueryByNameAndSurnameAsync(
+    public async IAsyncEnumerable<IUser> QueryByNameAndSurnameAsync(
         UserQueryByNameAndSurname query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -113,11 +110,11 @@ internal class UserRepository : IUserRepository
 
         while (await reader.ReadAsync(cancellationToken))
         {
-            yield return MapReaderToUser(reader);
+            yield return ReadUserData(reader);
         }
     }
 
-    public async Task<bool> UpdateUserAsync(
+    public async Task<IUser?> UpdateUserAsync(
         UserUpdateQuery query,
         CancellationToken cancellationToken)
     {
@@ -131,6 +128,7 @@ internal class UserRepository : IUserRepository
             user_date_of_birth = COALESCE (:date_of_birth, user_date_of_birth),
             updated_at = now()
         WHERE (user_id = :id)
+        RETURNING user_id, user_login, user_password, user_name, user_surname, user_date_of_birth
         """;
 
         long userId = query.Id;
@@ -146,7 +144,8 @@ internal class UserRepository : IUserRepository
         command.Parameters.Add(new NpgsqlParameter<string?>("password", password));
         command.Parameters.Add(new NpgsqlParameter<DateOnly?>("date_of_birth", dateOfBirth));
 
-        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
+        await using DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? ReadUserData(reader) : null;
     }
 
     public async Task DeleteUserAsync(
@@ -166,20 +165,20 @@ internal class UserRepository : IUserRepository
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private static User MapReaderToUser(DbDataReader reader)
+    private static UserDbModel ReadUserData(DbDataReader reader)
     {
         int birthDateOrdinal = reader.GetOrdinal("user_date_of_birth");
 
-        DateOnly? birthDate = reader.IsDBNull(birthDateOrdinal)
+        BirthDate? birthDate = reader.IsDBNull(birthDateOrdinal)
             ? null
-            : DateOnly.FromDateTime(reader.GetDateTime("user_date_of_birth"));
+            : new BirthDate(reader.GetFieldValue<DateOnly>(birthDateOrdinal));
 
-        return User.CreateFromDb(
-            reader.GetInt64("user_id"),
-            reader.GetString("user_login"),
-            reader.GetString("user_password"),
+        return new UserDbModel(
+            new Login(reader.GetString("user_login")),
+            new Password(reader.GetString("user_password")),
             reader.GetString("user_name"),
             reader.GetString("user_surname"),
-            birthDate);
+            birthDate,
+            new UserId(reader.GetInt64("user_id")));
     }
 }

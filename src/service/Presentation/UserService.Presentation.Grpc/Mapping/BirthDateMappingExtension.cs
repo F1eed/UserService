@@ -1,3 +1,5 @@
+using Itmo.HighLoad.Application.Model.Users.ValueObjects;
+
 namespace UserService.Presentation.Grpc.Mapping;
 
 public static class BirthDateMappingExtension
@@ -9,4 +11,7 @@ public static class BirthDateMappingExtension
             Day = date.Day,
             Month = date.Month,
         };
+
+    public static BirthDate MapToDomain(this Date date)
+        => new BirthDate(new DateOnly(date.Year, date.Month, date.Day));
 }

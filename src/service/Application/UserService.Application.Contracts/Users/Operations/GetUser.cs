@@ -1,16 +1,16 @@
-﻿using Itmo.HighLoad.Application.Contracts.Users.Models;
+﻿using Itmo.HighLoad.Application.Model.Users;
 
 namespace Itmo.HighLoad.Application.Contracts.Users.Operations;
 
 public static class GetUser
 {
-    public record Request(long Id);
+    public record Request(IUserIdRequest Target);
 
     public abstract record Result
     {
         private Result() { }
 
-        public sealed record Success(UserDto User) : Result;
+        public sealed record Success(IUser User) : Result;
 
         public sealed record Failure(string ErrorMessage) : Result;
     }

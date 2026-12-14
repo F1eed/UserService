@@ -24,6 +24,7 @@
         <Project Path="src/service/Application/UserService.Application/UserService.Application.csproj" />
     </Folder>
     <Folder Name="/src/service/Infrastructure/">
+        <Project Path="src/service/Infrastructure/UserService.Infrastructure.UserBanned/UserService.Infrastructure.UserBanned.csproj" />
         <Project Path="src\service\Infrastructure\UserService.Infrastructure.Persistence\UserService.Infrastructure.Persistence.csproj" />
     </Folder>
     <Folder Name="/src/service/Presentation/">
@@ -40,5 +41,10 @@
         <Project Path="src/writer/RateLimiter.Writer.Infrastructure/RateLimiter.Writer.Infrastructure.csproj" />
         <Project Path="src/writer/Writer.Api/Writer.Api.csproj" />
         <Project Path="src\writer\RateLimiter.Writer.Presentation.Grpc\RateLimiter.Writer.Presentation.Grpc.csproj" />
+    </Folder>
+    <Folder Name="/tests/">
+        <File Path="tests\k6-tests.js" />
+        <File Path="tests\k6-rate-limit.js" />
+        <File Path="tests\k6-rate-limit-setup.js" />
     </Folder>
 </Solution>

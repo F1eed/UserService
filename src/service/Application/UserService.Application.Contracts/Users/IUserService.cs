@@ -4,8 +4,8 @@ namespace Itmo.HighLoad.Application.Contracts.Users;
 
 public interface IUserService
 {
-    Task<CreateUsers.Result> CreateUsersAsync(
-        CreateUsers.Request createUsersRequest,
+    Task<CreateUser.Result> CreateUserAsync(
+        CreateUser.Request createUserRequest,
         CancellationToken cancellationToken);
 
     Task<GetUser.Result> GetUserAsync(

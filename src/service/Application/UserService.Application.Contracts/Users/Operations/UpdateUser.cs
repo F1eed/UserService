@@ -1,13 +1,10 @@
-﻿namespace Itmo.HighLoad.Application.Contracts.Users.Operations;
+﻿using Itmo.HighLoad.Application.Model.Users;
+
+namespace Itmo.HighLoad.Application.Contracts.Users.Operations;
 
 public static class UpdateUser
 {
-    public readonly record struct Request(
-        long Id,
-        string? Password,
-        string? Name,
-        string? Surname,
-        DateOnly? DateOfBirth);
+    public readonly record struct Request(IUpdateUserRequest Changes);
 
     public abstract record Result
     {

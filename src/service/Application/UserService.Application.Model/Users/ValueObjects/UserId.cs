@@ -9,8 +9,5 @@ public readonly record struct UserId
         Value = value;
     }
 
-    public static UserId Default()
-        => new UserId(0);
-
     public long Value { get; }
 }
