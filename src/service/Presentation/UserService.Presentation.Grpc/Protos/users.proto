@@ -7,22 +7,14 @@ option csharp_namespace = "UserService.Presentation.Grpc";
 package users;
 
 service UserService {
-  rpc CreateUsersController (CreateUsersRequest) returns (CreateUsersResponse);
+  rpc CreateUsersController (CreateUserRequest) returns (CreateUserResponse);
   rpc GetUserController (GetUserRequest) returns (GetUserResponse);
   rpc GetUsersController (GetUsersRequest) returns (GetUsersResponse);
   rpc UpdateUserController (UpdateUserRequest) returns (UpdateUserResponse);
   rpc DeleteUserController (DeleteUserRequest) returns (google.protobuf.Empty);
 }
 
-message CreateUsersRequest {
-  repeated UserEntry Entries = 1;
-}
-
-message CreateUsersResponse {
-  repeated User users = 1;
-}
-
-message UserEntry {
+message CreateUserRequest {
   string login = 1;
   string password = 2;
   string name = 3;
@@ -30,12 +22,16 @@ message UserEntry {
   Date birth_date = 5;
 }
 
+message CreateUserResponse {
+  UserData user = 1;
+}
+
 message GetUserRequest {
   int64 id = 1;
 }
 
 message GetUserResponse {
-  User user = 1;
+  UserData user = 1;
 }
 
 message GetUsersRequest {
@@ -44,7 +40,7 @@ message GetUsersRequest {
 }
 
 message GetUsersResponse {
-  repeated User users = 1;
+  repeated UserData users = 1;
 }
 
 message UpdateUserRequest {
@@ -63,7 +59,7 @@ message DeleteUserRequest {
   int64 id = 1;
 }
 
-message User {
+message UserData {
   int64 id = 1;
   string login = 2;
   string name = 3;

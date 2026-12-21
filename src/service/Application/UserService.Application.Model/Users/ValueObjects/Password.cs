@@ -1,6 +1,6 @@
 ﻿namespace Itmo.HighLoad.Application.Model.Users.ValueObjects;
 
-public sealed class Password
+public readonly record struct Password
 {
     public Password(string value)
     {
@@ -12,5 +12,5 @@ public sealed class Password
         Value = value;
     }
 
-    public string Value { get; private set; }
+    public string Value { get; }
 }

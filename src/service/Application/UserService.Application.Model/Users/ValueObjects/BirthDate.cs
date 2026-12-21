@@ -1,6 +1,6 @@
 namespace Itmo.HighLoad.Application.Model.Users.ValueObjects;
 
-public class BirthDate
+public readonly record struct BirthDate
 {
     public BirthDate(DateOnly? value)
     {
@@ -12,5 +12,5 @@ public class BirthDate
         Value = value;
     }
 
-    public DateOnly? Value { get; private set; }
+    public DateOnly? Value { get; }
 }
